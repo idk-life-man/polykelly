@@ -1,0 +1,20 @@
+{
+  "bankroll": 1000,
+  "note": "Seven state-level markets that mostly move together. You think candidate A is ~6 points underpriced everywhere. Prices are illustrative.",
+  "events": [
+    {"name": "A wins State 1", "outcomes": ["Yes", "No"], "probs": [0.56, 0.44], "loading": 0.85,
+     "contracts": [{"label": "State 1 YES", "pays_on": ["Yes"], "price": 0.50}]},
+    {"name": "A wins State 2", "outcomes": ["Yes", "No"], "probs": [0.58, 0.42], "loading": 0.85,
+     "contracts": [{"label": "State 2 YES", "pays_on": ["Yes"], "price": 0.52}]},
+    {"name": "A wins State 3", "outcomes": ["Yes", "No"], "probs": [0.53, 0.47], "loading": 0.85,
+     "contracts": [{"label": "State 3 YES", "pays_on": ["Yes"], "price": 0.47}]},
+    {"name": "A wins State 4", "outcomes": ["Yes", "No"], "probs": [0.61, 0.39], "loading": 0.85,
+     "contracts": [{"label": "State 4 YES", "pays_on": ["Yes"], "price": 0.55}]},
+    {"name": "A wins State 5", "outcomes": ["Yes", "No"], "probs": [0.55, 0.45], "loading": 0.85,
+     "contracts": [{"label": "State 5 YES", "pays_on": ["Yes"], "price": 0.49}]},
+    {"name": "A wins State 6", "outcomes": ["Yes", "No"], "probs": [0.50, 0.50], "loading": 0.85,
+     "contracts": [{"label": "State 6 YES", "pays_on": ["Yes"], "price": 0.44}]},
+    {"name": "A wins State 7", "outcomes": ["Yes", "No"], "probs": [0.64, 0.36], "loading": 0.85,
+     "contracts": [{"label": "State 7 YES", "pays_on": ["Yes"], "price": 0.58}]}
+  ]
+}
