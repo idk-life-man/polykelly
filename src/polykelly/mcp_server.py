@@ -46,6 +46,38 @@ def compare_methods(events: list[dict], bankroll: float = 1000.0) -> list[dict]:
     ]
 
 
+@mcp.tool()
+def audit_polymarket_wallet(wallet: str, cash: float = 0.0) -> dict:
+    """Pull a Polymarket wallet's open positions and audit them.
+
+    Returns the book (edit `probs`/`loading` and pass it to rebalance_book),
+    risk stats, and implied conviction: the probability at which each current
+    position size would be exactly Kelly-optimal. Pass idle USDC as `cash`.
+    """
+    from .audit import Book, implied_conviction, risk
+    from .polymarket import import_wallet
+
+    d = import_wallet(wallet, cash=cash)
+    book = Book.from_dict(d)
+    out = {"book": d}
+    if book.holdings:
+        rk = risk(book)
+        out["risk"] = rk.__dict__
+        if book.cash > 0:
+            out["implied_conviction"] = [c.__dict__ for c in implied_conviction(book)]
+    return out
+
+
+@mcp.tool()
+def rebalance_book(book: dict) -> list[dict]:
+    """Current vs Kelly-optimal dollars per position, under the beliefs in `book`
+    (a book from audit_polymarket_wallet with probs edited to your view)."""
+    from .audit import Book, rebalance
+
+    return [{"contract": c, "now": round(n, 2), "kelly": round(k, 2), "trade": round(k - n, 2)}
+            for c, n, k in rebalance(Book.from_dict(book))]
+
+
 def main():
     mcp.run()
 

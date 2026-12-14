@@ -18,6 +18,38 @@ pip install git+https://github.com/idk-life-man/polykelly
 pip install "polykelly[mcp] @ git+https://github.com/idk-life-man/polykelly"
 ```
 
+## Audit your Polymarket wallet (v0.2)
+
+```bash
+polykelly import 0xYOUR_WALLET --cash 800   # cash = idle USDC not in positions
+```
+
+```
+bankroll $6,000   invested $5,200 (87%)
+worst case: lose 87%   P(lose 25%+) 38.7%   P(lose 50%+) 7.3%
+
+position                                              stake  market  implied
+Le Pen Yes                                            1,800   42.5%    61.0%
+Ceasefire holds through Dec? Yes                      1,200   89.0%    92.0%
+Fed cuts in January? No                                 900   78.0%    82.4%
+BTC above 120k on Dec 31? Yes                           700   35.0%    45.9%
+BTC above 110k on Dec 31? Yes                           600   55.0%    64.3%
+```
+
+**Implied conviction** is the probability at which your current size would be exactly Kelly-optimal, given everything else you hold. Your $1,800 on Le Pen only makes sense if you think she wins about 61%, while the market says 42.5%. If you don't actually believe 61%, you're over-betting. (Output above is from `examples/sample_book.json`.)
+
+`import` writes `book.json` with every open position:
+- Negative-risk events (one winner among many) become a single multi-outcome event, so YES on one candidate and NO on another are sized together correctly.
+- Everything else becomes a binary event.
+- `probs` default to market prices. Edit them to your beliefs, set `loading` on markets that move together, then:
+
+```bash
+polykelly audit book.json       # re-run the audit offline
+polykelly rebalance book.json   # current $ vs Kelly-optimal $, per position
+```
+
+It only reads public data (Polymarket Data API v2 and Gamma API). No keys, no wallet connection, nothing is signed.
+
 ## Use
 
 ```bash
@@ -46,7 +78,7 @@ print(r.summary(bankroll=1000))
 { "mcpServers": { "polykelly": { "command": "polykelly-mcp" } } }
 ```
 
-Tools: `size_portfolio` and `compare_methods`. Ask your agent: "I think these 5 markets are mispriced and they're correlated. How much should I put on each?"
+Tools: `size_portfolio`, `compare_methods`, `audit_polymarket_wallet` and `rebalance_book`. Ask your agent: "I think these 5 markets are mispriced and they're correlated. How much should I put on each?"
 
 ## How it works
 
@@ -72,6 +104,8 @@ The integral is done in log-t space with the trapezoid rule, which converges exp
 - the analytic gradient against finite differences
 - the factor model against 1M-draw Monte Carlo sampled directly from the latent copula
 - closed-form optima (single-bet Kelly, two independent bets) and a grid search on multi-outcome events
+- implied conviction: build the Kelly-optimal book for known beliefs, give the audit only market prices and holdings, and it recovers the beliefs (to 2e-4, independent and correlated)
+- wallet import: negative-risk grouping, settled and redeemable positions, cursor pagination
 
 ## Speed
 
@@ -90,12 +124,14 @@ Reproduce with `python examples/benchmark.py`.
 
 - Garbage beliefs in, garbage sizes out. Kelly is extremely sensitive to probability error, so most people should bet a fraction (¼ to ½) of what it says.
 - v0.1 uses a single shared factor. Multi-factor (e.g. separate "election" and "crypto" clusters) is next.
-- Fees and slippage are not modeled. Use your effective fill price.
+- Fees and slippage are not modeled. Imported positions are marked at the current mid price.
+- Implied conviction tilts one event at a time while holding your other beliefs fixed. It needs `--cash` greater than 0.
 - Not financial advice.
 
 ## Roadmap
 
-- [ ] Paste a Polymarket wallet and import positions automatically
+- [x] Paste a Polymarket wallet and import positions automatically (v0.2)
+- [ ] Treat strike ladders (BTC above 110k / 120k) as one ordered event instead of correlated binaries
 - [ ] Multi-factor copula, and correlations estimated from historical price co-movement
 - [ ] Fractional Kelly and drawdown constraints
 - [ ] Web demo

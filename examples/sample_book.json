@@ -1,0 +1,133 @@
+{
+  "source": {
+    "wallet": "0xEXAMPLE",
+    "platform": "polymarket"
+  },
+  "cash": 800.0,
+  "bankroll": 6000.0,
+  "note": "probs default to market prices. Edit them (and loading) to your beliefs, then run `polykelly rebalance`.",
+  "holdings": {
+    "Le Pen Yes": 1800.0,
+    "Fed cuts in January? No": 900.0,
+    "BTC above 120k on Dec 31? Yes": 700.0,
+    "BTC above 110k on Dec 31? Yes": 600.0,
+    "Ceasefire holds through Dec? Yes": 1200.0
+  },
+  "events": [
+    {
+      "name": "Next French Presidential Election",
+      "outcomes": [
+        "Le Pen",
+        "Bardella",
+        "Philippe",
+        "Other"
+      ],
+      "probs": [
+        0.425,
+        0.0135,
+        0.3,
+        0.2615
+      ],
+      "loading": 0.0,
+      "contracts": [
+        {
+          "label": "Le Pen Yes",
+          "pays_on": [
+            "Le Pen"
+          ],
+          "price": 0.425
+        }
+      ],
+      "event_slug": "fr"
+    },
+    {
+      "name": "Fed cuts in January?",
+      "outcomes": [
+        "Yes",
+        "No"
+      ],
+      "probs": [
+        0.22,
+        0.78
+      ],
+      "loading": 0.0,
+      "contracts": [
+        {
+          "label": "Fed cuts in January? No",
+          "pays_on": [
+            "No"
+          ],
+          "price": 0.78
+        }
+      ],
+      "event_slug": "fed"
+    },
+    {
+      "name": "BTC above 120k on Dec 31?",
+      "outcomes": [
+        "Yes",
+        "No"
+      ],
+      "probs": [
+        0.35,
+        0.65
+      ],
+      "loading": 0.8,
+      "contracts": [
+        {
+          "label": "BTC above 120k on Dec 31? Yes",
+          "pays_on": [
+            "Yes"
+          ],
+          "price": 0.35
+        }
+      ],
+      "event_slug": "btc"
+    },
+    {
+      "name": "BTC above 110k on Dec 31?",
+      "outcomes": [
+        "Yes",
+        "No"
+      ],
+      "probs": [
+        0.55,
+        0.45
+      ],
+      "loading": 0.8,
+      "contracts": [
+        {
+          "label": "BTC above 110k on Dec 31? Yes",
+          "pays_on": [
+            "Yes"
+          ],
+          "price": 0.55
+        }
+      ],
+      "event_slug": "btc2"
+    },
+    {
+      "name": "Ceasefire holds through Dec?",
+      "outcomes": [
+        "Yes",
+        "No"
+      ],
+      "probs": [
+        0.89,
+        0.11
+      ],
+      "loading": 0.0,
+      "contracts": [
+        {
+          "label": "Ceasefire holds through Dec? Yes",
+          "pays_on": [
+            "Yes"
+          ],
+          "price": 0.89
+        }
+      ],
+      "event_slug": "cf"
+    }
+  ],
+  "skipped": []
+}
