@@ -8,7 +8,7 @@ polykelly finds the stakes that maximize long-run growth for the **whole portfol
 
 ![naive vs independent vs correlated Kelly](assets/swing_states.png)
 
-Seven markets, each about 6 points underpriced, all driven by one shared factor. Sizing them one at a time, or with joint Kelly that assumes independence, stakes $780-860 out of $1,000. Under the correlation you actually believe, that has **negative** expected log growth and a 26% chance of losing half your bankroll in one shot. polykelly stakes $211, and the worst case is a 21% loss.
+Seven markets, each about 6 points underpriced, all driven by one shared factor. Sizing them one at a time, or with joint Kelly that assumes independence, stakes $777 to $859 out of $1,000. Under the correlation you actually believe, that has **negative** expected log growth and a 26% chance of losing half your bankroll in one shot. polykelly stakes $211, and the worst case is a 21% loss.
 
 ## Install
 
