@@ -91,3 +91,49 @@ def test_multi_outcome_beats_brute_grid():
         for a in np.linspace(0, .5, 51) for b in np.linspace(0, .5, 51) if a + b < 1
     )
     assert r.growth >= best[0] - 1e-9
+
+
+def multi_cluster_portfolio(seed):
+    rng = np.random.default_rng(seed)
+    evs = []
+    for i in range(6):
+        e = binary(f"m{i}", rng.uniform(.2, .8), rng.uniform(.2, .8), rng.uniform(.2, .8),
+                   loading=rng.uniform(-.8, .8) if i < 5 else 0.0)
+        e.factor = "crypto" if i < 3 else "fed"
+        evs.append(e)
+    evs.append(Event("tri", ["A", "B", "C"], [.5, .3, .2],
+                     [Contract("A", ["A"], .4), Contract("not C", ["A", "B"], .75)],
+                     loading=.6, factor="crypto"))
+    return Portfolio(evs), rng
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_multi_cluster_transform_matches_brute_force(seed):
+    P, rng = multi_cluster_portfolio(seed)
+    assert P.factor_names == ["crypto", "fed"]
+    v = rng.dirichlet(np.ones(P.N + 1))
+    for scale in (0.4, 0.95):
+        w = v[1:] * scale
+        assert P.growth(1 - w.sum(), w) == pytest.approx(P.exact_growth(1 - w.sum(), w), abs=1e-8)
+
+
+def test_multi_cluster_gradient_and_monte_carlo():
+    P, rng = multi_cluster_portfolio(9)
+    w = rng.dirichlet(np.ones(P.N + 1))[1:] * .6
+    w0 = 1 - w.sum()
+    f, (g0, g) = P.growth(w0, w, grad=True)
+    e = 1e-6
+    for j in range(P.N):
+        w2 = w.copy(); w2[j] += e
+        assert g[j] == pytest.approx((P.growth(w0, w2) - f) / e, rel=1e-4, abs=1e-6)
+    mc = np.log(P.simulate(w0, w, n=1_000_000, seed=3))
+    assert f == pytest.approx(mc.mean(), abs=4 * mc.std() / 1000)
+
+
+def test_separate_factors_allow_bigger_book_than_one_shared_factor():
+    def book(split):
+        evs = [binary(f"s{i}", .56, .5, loading=.8) for i in range(8)]
+        for i, e in enumerate(evs):
+            e.factor = f"f{i % 4}" if split else "market"
+        return sum(Portfolio(evs).optimize().stakes.values())
+    assert book(True) > book(False) * 1.3

@@ -50,6 +50,20 @@ polykelly rebalance book.json   # current $ vs Kelly-optimal $, per position
 
 It only reads public data (Polymarket Data API v2 and Gamma API). No keys, no wallet connection, nothing is signed.
 
+## Correlations from real data (v0.3)
+
+Every event can sit on its own factor. Events on different factors are independent, so the model is a set of separate clusters instead of one global driver. That matches what Polymarket actually looks like: [polyfactors](https://github.com/idk-life-man/polyfactors) finds the biggest factor explains about 3% of moves, with a handful of real clusters such as a crypto plus "AI bubble" risk-off group.
+
+```bash
+polyfactors scan -o scan.json
+polyfactors apply scan.json book.json   # sets "factor" and "loading" on matching markets
+polykelly rebalance book.json
+```
+
+Or set it by hand in the book: `"factor": "risk-off", "loading": 0.6`. Without a `factor`, events share one "market" factor, which is the v0.1/v0.2 behaviour.
+
+The calculation stays cheap. Conditional on each cluster's factor, events are independent, so the Laplace transform becomes a product over clusters of one-dimensional Gauss-Hermite integrals, never a G^C grid.
+
 ## Use
 
 ```bash
@@ -106,6 +120,7 @@ The integral is done in log-t space with the trapezoid rule, which converges exp
 - closed-form optima (single-bet Kelly, two independent bets) and a grid search on multi-outcome events
 - implied conviction: build the Kelly-optimal book for known beliefs, give the audit only market prices and holdings, and it recovers the beliefs (to 2e-4, independent and correlated)
 - wallet import: negative-risk grouping, settled and redeemable positions, cursor pagination
+- multi-cluster model against brute force (1e-8), finite differences and 1M-draw Monte Carlo
 
 ## Speed
 
@@ -123,7 +138,6 @@ Reproduce with `python examples/benchmark.py`.
 ## Limits (read before betting)
 
 - Garbage beliefs in, garbage sizes out. Kelly is extremely sensitive to probability error, so most people should bet a fraction (¼ to ½) of what it says.
-- v0.1 uses a single shared factor. Multi-factor (e.g. separate "election" and "crypto" clusters) is next.
 - Fees and slippage are not modeled. Imported positions are marked at the current mid price.
 - Implied conviction tilts one event at a time while holding your other beliefs fixed. It needs `--cash` greater than 0.
 - Not financial advice.
@@ -132,7 +146,7 @@ Reproduce with `python examples/benchmark.py`.
 
 - [x] Paste a Polymarket wallet and import positions automatically (v0.2)
 - [ ] Treat strike ladders (BTC above 110k / 120k) as one ordered event instead of correlated binaries
-- [ ] Multi-factor copula, and correlations estimated from historical price co-movement
+- [x] Multi-factor copula, with correlations estimated from price history via polyfactors (v0.3)
 - [ ] Fractional Kelly and drawdown constraints
 - [ ] Web demo
 

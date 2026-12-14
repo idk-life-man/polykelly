@@ -111,8 +111,11 @@ def build_book(positions: list[dict], events_by_slug: dict[str, dict], cash: flo
                 lab = uniq(_label(p) if p.get("group_item_title") else f"{title[:60]} {p['outcome']}")
                 contracts.append({"label": lab, "pays_on": [p["outcome"]], "price": float(p["current_price"])})
                 holdings[lab] = holdings.get(lab, 0.0) + float(p["current_value"])
+            first_token = p0.get("token_id") if p0["outcome_index"] == 0 else p0.get("opposite_token_id")
             events.append({"name": title, "outcomes": names, "probs": [round(p_first, 6), round(1 - p_first, 6)],
-                           "loading": 0.0, "contracts": contracts, "event_slug": p0.get("event_slug")})
+                           "loading": 0.0, "factor": "market", "contracts": contracts,
+                           "event_slug": p0.get("event_slug"), "condition_id": p0.get("condition_id"),
+                           "token_id": first_token})
             continue
 
         ev = events_by_slug.get(key)

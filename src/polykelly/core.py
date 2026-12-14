@@ -44,11 +44,14 @@ class Event:
     """A set of mutually exclusive, exhaustive outcomes.
 
     probs: YOUR probabilities for each outcome (must sum to 1).
-    loading: exposure to the shared factor, in (-1, 1). 0 = independent.
+    loading: exposure to its factor, in (-1, 1). 0 = independent.
         For ordered outcomes, a positive loading means the event tends to land
         on its EARLIER outcomes when the factor is low. For binary markets,
         list the "Yes" outcome first and loading > 0 means YES-correlated
-        with other positive-loading events.
+        with other positive-loading events on the same factor.
+    factor: name of the factor (cluster) this event loads on. Events on
+        different factors are independent of each other. Defaults to one
+        shared "market" factor, which reproduces the v0.1/v0.2 model.
     """
 
     name: str
@@ -56,6 +59,7 @@ class Event:
     probs: Sequence[float]
     contracts: list[Contract] = field(default_factory=list)
     loading: float = 0.0
+    factor: str = "market"
 
 
 @dataclass
@@ -128,6 +132,14 @@ class Portfolio:
         self.valid = np.isfinite(logp)
         self.loads = loads
 
+        # Independent clusters: events with nonzero loading grouped by factor name.
+        names = sorted({ev.factor for ev, b in zip(events, loads) if b != 0})
+        self.factor_names = names
+        self.cluster = np.full(E, -1)  # -1 = independent event
+        for i, ev in enumerate(events):
+            if loads[i] != 0:
+                self.cluster[i] = names.index(ev.factor)
+
         # Factor quadrature: Z ~ N(0,1)
         if np.all(loads == 0):
             z, wz = np.array([0.0]), np.array([1.0])
@@ -183,18 +195,25 @@ class Portfolio:
         # exponent[t, g, e, k] = log P(k|z_g) - t c[e,k]
         expo = self.logP[None] - t[:, None, None, None] * c[None, None]
         logA = logsumexp(expo, axis=3)  # (T, G, E)
-        logQ = -t[:, None] * w0 + logA.sum(axis=2)  # (T, G)
-        qm1 = (np.expm1(logQ) * self.wz[None]).sum(axis=1)  # Q - 1
-        integrand = np.expm1(-t) - qm1
+        logw = np.log(self.wz)[None]
+        indep = self.cluster < 0
+        logQ = -t * w0 + logA[:, 0, indep].sum(axis=1)  # independent events: no z dependence
+        Pi = np.broadcast_to(self.wz[None, :, None], logA.shape).copy()  # posterior weights over z
+        for ci in range(len(self.factor_names)):
+            m = self.cluster == ci
+            Lg = logw + logA[:, :, m].sum(axis=2)  # (T, G)
+            Lc = logsumexp(Lg, axis=1)  # (T,)
+            logQ = logQ + Lc
+            Pi[:, :, m] = np.exp(Lg - Lc[:, None])[:, :, None]
+        integrand = np.expm1(-t) - np.expm1(logQ)
         f = h * integrand.sum()
         if not grad:
             return f
-        Wtg = np.exp(logQ) * self.wz[None]  # (T, G)
+        Q = np.exp(logQ)
         S = np.exp(expo - logA[..., None])  # softmax over k
-        B = np.einsum("tg,tgek->tek", Wtg, S)  # (T, E, K)
-        Q = Wtg.sum(axis=1)
+        B = np.einsum("tge,tgek->tek", Pi, S)  # (T, E, K)
         dQ_dw0 = -t * Q
-        dQ_dw = -t[:, None] * np.einsum("tnk,nk->tn", B[:, self.ev_idx, :], self.R)
+        dQ_dw = -(t * Q)[:, None] * np.einsum("tnk,nk->tn", B[:, self.ev_idx, :], self.R)
         g0 = -h * dQ_dw0.sum()
         gw = -h * dQ_dw.sum(axis=0)
         return f, (g0, gw)
@@ -205,12 +224,20 @@ class Portfolio:
 
         c = self._payout_matrix(w)
         ks = [range(int(self.valid[i].sum())) for i in range(self.E)]
-        P = np.exp(self.logP)
+        P = np.exp(self.logP)  # (G, E, K)
         total = 0.0
         for combo in itertools.product(*ks):
             x = w0 + sum(c[i, k] for i, k in enumerate(combo))
-            pr = np.array([np.prod([P[g, i, k] for i, k in enumerate(combo)]) for g in range(len(self.z))])
-            p = float((pr * self.wz).sum())
+            p = 1.0
+            for i, k in enumerate(combo):
+                if self.cluster[i] < 0:
+                    p *= P[0, i, k]
+            for ci in range(len(self.factor_names)):
+                pg = np.ones(len(self.z))
+                for i, k in enumerate(combo):
+                    if self.cluster[i] == ci:
+                        pg = pg * P[:, i, k]
+                p *= float((pg * self.wz).sum())
             if p > 0:
                 total += p * np.log(x)
         return total
@@ -219,11 +246,12 @@ class Portfolio:
         """Monte Carlo wealth multiples, sampling the latent copula directly."""
         rng = np.random.default_rng(seed)
         c = self._payout_matrix(w)
-        Z = rng.standard_normal(n)
+        Zs = rng.standard_normal((max(len(self.factor_names), 1), n))
         X = np.full(n, w0)
         for i in range(self.E):
             k = int(self.valid[i].sum())
             b = self.loads[i]
+            Z = Zs[self.cluster[i]] if self.cluster[i] >= 0 else 0.0
             Y = b * Z + np.sqrt(1 - b * b) * rng.standard_normal(n)
             tau = ndtri(np.clip(np.cumsum(self.probs[i, :k])[:-1], 1e-15, 1 - 1e-15))
             out = np.searchsorted(tau, Y)

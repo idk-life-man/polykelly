@@ -12,7 +12,7 @@ def events_from_dict(d: dict) -> list[Event]:
     for e in d["events"]:
         cs = [Contract(c["label"], c["pays_on"], float(c["price"])) for c in e.get("contracts", [])]
         evs.append(Event(e["name"], e["outcomes"], [float(p) for p in e["probs"]], cs,
-                         float(e.get("loading", 0.0))))
+                         float(e.get("loading", 0.0)), str(e.get("factor", "market"))))
     return evs
 
 
