@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "polykelly"
-version = "0.3.0"
+version = "0.3.1"
 description = "Correlated Kelly sizing for prediction-market portfolios (Polymarket, Kalshi)"
 readme = "README.md"
 license = "MIT"

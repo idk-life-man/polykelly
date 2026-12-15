@@ -16,6 +16,7 @@ Mapping:
 from __future__ import annotations
 
 import json
+import re
 import urllib.parse
 import urllib.request
 from collections import defaultdict
@@ -60,8 +61,25 @@ def _price(m: dict) -> float:
     return float(prices[0]) if prices else float(m.get("lastTradePrice") or 0)
 
 
-def _label(p: dict) -> str:
-    base = p.get("group_item_title") or p.get("title") or p["condition_id"][:10]
+def _short(text: str, n: int = 40) -> str:
+    text = re.sub(r"^will\s+", "", text.strip().rstrip("?"), flags=re.I)
+    if len(text) <= n:
+        return text
+    cut = text[:n].rsplit(" ", 1)[0]
+    return (cut or text[:n]) + "..."
+
+
+def _label(p: dict, event_title: str | None = None) -> str:
+    """Contract label. Outcomes of multi-outcome events get their event as context,
+    so 'Philippe No' reads as 'French election: Philippe No'."""
+    group = p.get("group_item_title")
+    if group:
+        if event_title:
+            base = f"{_short(event_title)}: {group}"
+        else:  # no event data: the market question already carries the context
+            base = _short(p.get("title") or group, 60)
+    else:
+        base = p.get("title") or p["condition_id"][:10]
     return f"{base} {p['outcome']}".strip()
 
 
@@ -108,7 +126,7 @@ def build_book(positions: list[dict], events_by_slug: dict[str, dict], cash: flo
             title = p0.get("title") or names[0]
             contracts = []
             for p in ps:
-                lab = uniq(_label(p) if p.get("group_item_title") else f"{title[:60]} {p['outcome']}")
+                lab = uniq(f"{_short(title, 60)} {p['outcome']}")
                 contracts.append({"label": lab, "pays_on": [p["outcome"]], "price": float(p["current_price"])})
                 holdings[lab] = holdings.get(lab, 0.0) + float(p["current_value"])
             first_token = p0.get("token_id") if p0["outcome_index"] == 0 else p0.get("opposite_token_id")
@@ -120,9 +138,10 @@ def build_book(positions: list[dict], events_by_slug: dict[str, dict], cash: flo
 
         ev = events_by_slug.get(key)
         markets = [m for m in (ev or {}).get("markets", []) if m.get("active", True) and not m.get("closed")]
+        ev_title = (ev or {}).get("title")
         if not markets:
             for p in ps:
-                skipped.append((_label(p), "event data unavailable"))
+                skipped.append((_label(p, ev_title), "event data unavailable"))
             continue
         outs, probs = [], []
         for m in markets:
@@ -139,10 +158,10 @@ def build_book(positions: list[dict], events_by_slug: dict[str, dict], cash: flo
         for p in ps:
             target = p.get("group_item_title")
             if target not in outs:
-                skipped.append((_label(p), "outcome not in active event markets"))
+                skipped.append((_label(p, ev_title), "outcome not in active event markets"))
                 continue
             pays = [target] if p["outcome_index"] == 0 else [o for o in outs if o != target]
-            lab = uniq(_label(p))
+            lab = uniq(_label(p, ev_title))
             contracts.append({"label": lab, "pays_on": pays, "price": float(p["current_price"])})
             holdings[lab] = holdings.get(lab, 0.0) + float(p["current_value"])
         if contracts:

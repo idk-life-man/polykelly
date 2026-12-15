@@ -102,4 +102,15 @@ def test_rebalance_and_risk_run_on_imported_book():
     rows = rebalance(book)
     assert {r[0] for r in rows} == set(book.holdings)
     tgt = dict((r[0], r[2]) for r in rows)
-    assert tgt["Le Pen Yes"] > 0  # edge on Le Pen after the edit
+    assert tgt["Next French Presidential Election: Le Pen Yes"] > 0  # edge on Le Pen after the edit
+
+
+def test_labels_carry_event_context():
+    b = build_book(POSITIONS, {"fr": FRENCH}, cash=1000)
+    labels = set(b["holdings"])
+    assert "Next French Presidential Election: Le Pen Yes" in labels
+    assert "Next French Presidential Election: Philippe No" in labels
+    assert "Ceasefire holds through Dec Yes" in labels  # binary: market question, no "Will"/"?"
+    assert "BTC above 120k on Dec 31 No" in labels
+    skipped = {s["position"] for s in build_book(POSITIONS, {}, cash=0)["skipped"]}  # no event data -> question as context
+    assert "Le Pen win Yes" in skipped
